@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Hedge">
+<meta name="theme-color" content="#000000">
+<link rel="preload" href="lwc.js" as="script">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<title>Crypto Portfolio Hedge</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="preconnect" href="https://api.exchange.coinbase.com" crossorigin>
+<link rel="preconnect" href="https://api.twelvedata.com" crossorigin>
+<!-- fonts load without blocking the first paint -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Audiowide&family=Hanken+Grotesk:wght@400;600&display=swap" media="print" onload="this.media='all'">
+<style>
+/* VOICE: a night-time trading desk with Miami neon, one job: tell me when the red dot fires high.
+   IDEA: a neon alert board, price strip on top, oscillator under it.
+   PICTURE: candle chart with glowing sell dots, WaveTrend pane beneath.
+   COLOUR and TYPE: pure black, hot pink, electric cyan, violet, sunset orange. Audiowide title, Hanken Grotesk body.
+   LAYOUT: status strip, chart, oscillator, then signal log and settings. */
+:root{color-scheme:dark;--bg:#000;--panel:#0b0710;--line:#2a1838;--ink:#f6efff;--mute:#b49cc8;--sky:#00f0ff;--pink:#ff2bd6;--ok:#00ffa3;--violet:#9d4dff;--sun:#ff8a3d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Hanken Grotesk",system-ui,sans-serif;overflow-x:clip}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+.band{padding:clamp(18px,3vw,40px) max(4vw,16px);max-width:1240px;margin:0 auto}
+h1{font-family:Audiowide,"Hanken Grotesk",sans-serif;font-weight:400;background:linear-gradient(90deg,var(--pink),var(--sun) 45%,var(--sky));-webkit-background-clip:text;background-clip:text;color:transparent;filter:drop-shadow(0 0 14px rgba(255,43,214,.45));font-size:clamp(28px,4vw,46px);line-height:1.05;margin:0 0 6px;text-wrap:balance}
+h2{font-size:20px;font-weight:600;margin:0 0 10px}
+.sub{color:var(--mute);margin:0;max-width:70ch}
+.strip{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin:20px 0}
+.tile{background:var(--panel);border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(157,77,255,.08);border-radius:10px;padding:12px 14px}
+.tile .k{color:var(--mute);font-size:13px}
+.tile .emanote{margin-top:2px}.tile .v.emas{font-size:clamp(17px,1.7vw,22px);white-space:normal}.tile .v{font-size:24px;font-weight:600;white-space:nowrap}
+.v.pink{color:var(--pink);text-shadow:0 0 10px var(--pink)}.v.ok{color:var(--ok);text-shadow:0 0 10px var(--ok)}
+.v.price{color:var(--sky);text-shadow:0 0 12px rgba(0,240,255,.6)}
+.chartbox{background:#050308;border:1px solid var(--violet);box-shadow:0 0 24px rgba(157,77,255,.35),0 0 2px var(--pink);border-radius:10px;overflow:hidden}
+.pchart{height:min(52vh,460px)}.ochart{height:180px;border-top:1px solid var(--line)}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:16px 0}
+button,select,input{font:inherit;font-size:16px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:0 14px}
+button{cursor:pointer;font-weight:600}
+button.primary{background:var(--pink);border-color:var(--pink);color:#12000e;box-shadow:0 0 16px rgba(255,43,214,.7)}
+button:hover{border-color:var(--sky)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--sky);outline-offset:2px}
+label{color:var(--mute);font-size:14px;display:flex;flex-direction:column;gap:4px}
+.alert{display:none;background:var(--pink);color:#12000e;box-shadow:0 0 30px var(--pink);border-radius:10px;padding:14px 16px;font-weight:600;margin:12px 0}
+.alert.show{display:block}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{color:var(--mute);font-weight:400}
+td.n{text-align:right;font-variant-numeric:tabular-nums}
+.tag{display:inline-block;padding:2px 8px;border-radius:999px;font-size:13px;font-weight:600}
+.tag.hit{background:var(--pink);color:#12000e;box-shadow:0 0 8px var(--pink)}.tag.miss{background:var(--line);color:var(--mute)}
+.scroll{overflow-x:auto}
+.legend{display:flex;gap:16px;flex-wrap:wrap;color:var(--mute);font-size:13px;padding:8px 12px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
+details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
+.err{color:var(--pink)}
+.checks{border:1px solid var(--line);border-radius:8px;padding:6px 12px 8px;display:flex;flex-wrap:wrap;gap:4px 16px;margin:0}.checks legend{color:var(--mute);font-size:14px;padding:0 4px}.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:36px;cursor:pointer}.ck input{min-height:0;width:18px;height:18px;accent-color:var(--pink)}
+.keybox{min-width:min(100%,320px)}.keybox[hidden]{display:none}
+.status{margin:0 0 14px}.band.top{padding-bottom:0}.panel .band{padding-top:20px}.panel[hidden]{display:none}h2.sp{margin-top:28px}.ptitle{font-size:24px;margin:0 0 4px}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;border-bottom:1px solid var(--line);margin-top:18px}
+.tabs button{border:1px solid var(--line);border-bottom:0;border-radius:10px 10px 0 0;background:transparent;color:var(--mute)}
+.tabs button[aria-selected=true]{color:var(--ink);background:var(--panel);border-color:var(--pink);box-shadow:0 -2px 14px rgba(255,43,214,.35)}
+.badge{color:var(--sky);font-weight:400;margin-left:6px;font-variant-numeric:tabular-nums}
+@media(max-width:600px){.tabs{flex-wrap:nowrap}.tabs button{flex:1 1 0;padding:0 8px;font-size:15px}.badge{display:block;margin:0;font-size:13px}.strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile .v{font-size:20px}}
+.chartbox{position:relative}.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#050308;color:var(--ink);font-size:17px;z-index:5}.empty[hidden]{display:none}
+</style>
+</head>
+<body>
+<div class="band top">
+  <h1 id="headline">Crypto Portfolio Hedge</h1>
+  <p class="sub" id="tagline"></p>
+  <div id="alertBox" class="alert" role="alert"></div>
+  <div class="row">
+    <button class="primary" id="enable">Turn on alerts</button>
+    <button id="test">Test alert</button>
+    <span class="sub">Alerts: <b id="tAlerts">Off</b></span>
+  </div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" id="tab-btc" aria-selected="true">Bitcoin <span class="badge" id="badge-btc"></span></button>
+    <button role="tab" id="tab-qqq" aria-selected="false">QQQ · Nasdaq 100 <span class="badge" id="badge-qqq"></span></button>
+  </nav>
+</div>
+<div id="panels"></div>
+
+<template id="panelTpl">
+<section class="panel">
+  <div class="band">
+    <h2 class="ptitle"></h2>
+    <p class="sub pnote"></p>
+    <div class="strip">
+      <div class="tile"><div class="k">Price</div><div class="v price">…</div></div>
+      <div class="tile"><div class="k">Last bearish divergence (peak day)</div><div class="v pink last">…</div></div>
+      <div class="tile"><div class="k">High to match or beat</div><div class="v ref">…</div></div>
+      <div class="tile"><div class="k">WaveTrend (wt1 / wt2)</div><div class="v wt">…</div></div>
+      <div class="tile"><div class="k">50 / 200 day EMA</div><div class="v emas">…</div><div class="k emanote"></div></div>
+    </div>
+    <div class="row">
+      <fieldset class="checks"><legend>Alert on bearish divergence in</legend>
+        <label class="ck"><input type="checkbox" data-k="useWt" checked> WaveTrend</label>
+        <label class="ck"><input type="checkbox" data-k="useRsi"> RSI</label>
+        <label class="ck"><input type="checkbox" data-k="useMfi"> Money flow</label>
+        <label class="ck"><input type="checkbox" data-k="useDot"> Red dot at or above the last red dot</label>
+      </fieldset>
+      <label class="keybox" hidden>Your free Twelve Data API key (optional)<input type="text" class="key" autocomplete="off" spellcheck="false" placeholder="Uses the shared demo key if empty"></label>
+    </div>
+    <p class="sub status"></p>
+    <div class="chartbox">
+      <div class="empty">Loading daily candles…</div>
+      <div class="pchart"></div>
+      <div class="ochart"></div>
+      <div class="legend">
+        <span><span class="dot" style="background:var(--pink)"></span>Bearish divergence arrow (white dashed line joins the two highs)</span>
+        <span><span class="dot" style="background:var(--sun)"></span>Red sell dot</span>
+        <span><span class="dot" style="background:#d424b2;box-shadow:0 0 6px #d424b2"></span>50 day EMA</span>
+        <span><span class="dot" style="background:#d47333;box-shadow:0 0 6px #d47333"></span>200 day EMA</span>
+        <span><span class="dot" style="background:var(--sky)"></span>wt1</span>
+        <span><span class="dot" style="background:var(--violet)"></span>wt2</span>
+        <span>Dashed: overbought 53 / oversold −53</span>
+      </div>
+    </div>
+    <h2 class="sp">Recent bearish divergences</h2>
+    <div class="scroll"><table class="log"><thead><tr><th>Peak day</th><th>Confirmed</th><th>Indicator</th><th>High</th><th>Previous high</th><th>Indicator vs previous</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
+</template>
+
+
+
+<script src="app.js" defer></script>
+<script src="lwc.js" async onload="window.dispatchEvent(new Event('lwc-ready'))"></script>
+<script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
+</body>
+</html>
