@@ -60,6 +60,8 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
 .err{color:var(--pink)}
+.disc-note{color:var(--mute);font-size:13px;margin:6px 0 0}.disc-note a{color:var(--sky)}
+.disc{color:var(--mute);font-size:13px;border-top:1px solid var(--line);margin-top:24px}.disc h2{font-size:16px;color:var(--ink)}.disc p{max-width:80ch}
 .checks{border:1px solid var(--line);border-radius:8px;padding:6px 12px 8px;display:flex;flex-wrap:wrap;gap:4px 16px;margin:0}.checks legend{color:var(--mute);font-size:14px;padding:0 4px}.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:36px;cursor:pointer}.ck input{min-height:0;width:18px;height:18px;accent-color:var(--pink)}
 .keybox{min-width:min(100%,320px)}.keybox[hidden]{display:none}
 .status{margin:0 0 14px}.band.top{padding-bottom:0}.panel .band{padding-top:20px}.panel[hidden]{display:none}h2.sp{margin-top:28px}.ptitle{font-size:24px;margin:0 0 4px}
@@ -75,6 +77,7 @@ details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
 <div class="band top">
   <h1 id="headline">Crypto Portfolio Hedge</h1>
   <p class="sub" id="tagline"></p>
+  <p class="disc-note">Educational purposes only. Not financial advice. <a href="#disclosures">Disclosures</a></p>
   <div id="alertBox" class="alert" role="alert"></div>
   <div class="row">
     <button class="primary" id="enable">Turn on alerts</button>
@@ -125,6 +128,7 @@ details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
       </div>
     </div>
     <h2 class="sp">Recent bearish divergences</h2>
+    <p class="disc-note">Signals are generated automatically from public price data, may be wrong or late, and are not a recommendation to buy, sell or hedge anything.</p>
     <div class="scroll"><table class="log"><thead><tr><th>Peak day</th><th>Confirmed</th><th>Indicator</th><th>High</th><th>Previous high</th><th>Indicator vs previous</th></tr></thead><tbody></tbody></table></div>
   </div>
 </section>
@@ -132,6 +136,13 @@ details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
 
 
 
+<footer class="band disc" id="disclosures">
+  <h2>Disclosures</h2>
+  <p>This site is for educational and informational purposes only. Nothing on it is financial, investment, tax or legal advice, or a recommendation or offer to buy, sell or hedge any security, cryptocurrency, derivative or other asset. The site's operator is not a registered investment adviser or broker-dealer.</p>
+  <p>Signals are calculated automatically from free public price data using an open-source interpretation of the VuManChu Cipher B indicator. Data can be delayed, incomplete or wrong, and signals can change or fail. Past signals do not guarantee future results.</p>
+  <p>Trading crypto, perpetual futures and options involves substantial risk, including leverage and the possible loss of more than your initial investment. These products are not suitable for everyone and may not be available where you live. Do your own research and consider speaking with a licensed financial professional before making any decision. You alone are responsible for your trading decisions.</p>
+  <p>Mentions of specific assets, exchanges or tickers (such as Bitcoin, QQQ, MSTR or TQQQ) are examples, not endorsements.</p>
+</footer>
 <script src="app.js" defer></script>
 <script src="lwc.js" async onload="window.dispatchEvent(new Event('lwc-ready'))"></script>
 <script>if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});</script>
