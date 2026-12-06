@@ -94,9 +94,9 @@ async function push(title, body, tags){
 }
 
 const ASSETS = {
-  btc: {name:'Bitcoin', short:'BTC', dp:0, hedge:'Hedge idea: perps on Bitcoin or options on $MSTR.',
+  btc: {name:'Bitcoin', short:'BTC', dp:0, hedge:'Educational signal only, not financial advice.',
     load: async () => { const a = await coinbaseBTC(); return a.slice(0, -1); }},          // newest candle is today's, still forming
-  qqq: {name:'QQQ (Nasdaq 100)', short:'QQQ', dp:2, hedge:'Hedge idea: Nasdaq perps or options on $TQQQ.',
+  qqq: {name:'QQQ (Nasdaq 100)', short:'QQQ', dp:2, hedge:'Educational signal only, not financial advice.',
     load: async () => { const a = await twelveQQQ(), ny = nyToday(), last = a[a.length-1];
       return day(last.time) === ny.date && ny.mins < 16*60 + 30 ? a.slice(0, -1) : a; }},
 };
