@@ -13,5 +13,20 @@
       "high": 86698.34,
       "prevHigh": 84928.66
     }
+  },
+  "qqq": {
+    "checked": "2026-12-06T17:04:23.753Z",
+    "lastClosedDay": "2026-12-04",
+    "close": 654.40997,
+    "ema50": 684.3626009668907,
+    "ema200": 680.0879822717928,
+    "signalsToday": 0,
+    "lastDivergence": {
+      "indicator": "WaveTrend",
+      "peak": "2026-06-03",
+      "confirmed": "2026-06-05",
+      "high": 748.65002,
+      "prevHigh": 710.17999
+    }
   }
 }
