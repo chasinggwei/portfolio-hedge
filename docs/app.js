@@ -114,7 +114,7 @@ function fire(title, body){
 const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
 const NO_NOTIFY = IOS || /Tesla/i.test(navigator.userAgent) || !('Notification' in window);
 function alertState(){
-  if (NO_NOTIFY){ $('tAlerts').textContent = 'Sent as push notifications from the daily checker'; $('enable').hidden = true; $('test').hidden = true; return; }
+  if (NO_NOTIFY){ $('tAlerts').textContent = 'Not available in this browser. Keep the page open on your Mac for alerts.'; $('enable').hidden = true; $('test').hidden = true; return; }
   const p = 'Notification' in window ? Notification.permission : 'unsupported';
   $('tAlerts').textContent = p === 'granted' ? 'On' : p === 'denied' ? 'Notifications blocked, banner and sound only' : store.get('vmc_armed', false) ? 'Sound only' : 'Off';
 }
