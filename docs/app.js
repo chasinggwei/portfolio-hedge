@@ -283,7 +283,7 @@ fetch('status.json', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(
   for (const k of ['btc','qqq']){
     if (!st[k] || !panels[k]) continue;
     const p = document.createElement('p'); p.className = 'sub';
-    p.textContent = 'Phone alert checker last ran ' + new Date(st[k].checked).toLocaleString() + ' for the day ' + st[k].lastClosedDay + '.';
+    p.textContent = 'Daily signal check last ran ' + new Date(st[k].checked).toLocaleString() + ' for the day ' + st[k].lastClosedDay + '.';
     panels[k].querySelector('.status').after(p);
   }
 }).catch(() => {});
