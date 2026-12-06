@@ -271,8 +271,8 @@ function show(id){
   TITLE = id === 'qqq' ? 'Nasdaq Portfolio Hedge' : 'Crypto Portfolio Hedge';
   $('headline').textContent = TITLE; document.title = TITLE;
   $('tagline').textContent = id === 'qqq'
-    ? 'Nasdaq Portfolio Hedge is designed to give signals that are used for long term stock market holders to initiate a hedge using perps on the Nasdaq or Options on $TQQQ.'
-    : 'Crypto Portfolio Hedge is designed to give signals that are used for long term crypto holders to initiate a hedge using perps on Bitcoin or Options on $MSTR.';
+    ? 'Nasdaq Portfolio Hedge tracks a bearish divergence indicator on QQQ to help long-term stock market holders see when market risk may be rising and learn how hedging works.'
+    : 'Crypto Portfolio Hedge tracks a bearish divergence indicator on Bitcoin to help long-term holders see when market risk may be rising and learn how hedging works.';
   store.set('vmc_tab', id);
 }
 ['btc','qqq'].forEach(k => $('tab-' + k).addEventListener('click', () => show(k)));
