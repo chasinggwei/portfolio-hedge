@@ -1,17 +1,17 @@
 {
   "btc": {
-    "checked": "2026-12-12T01:57:24.220Z",
-    "lastClosedDay": "2026-12-11",
-    "close": 46934.52,
-    "ema50": 62409.94537106505,
-    "ema200": 71376.6311592275,
+    "checked": "2026-12-13T01:59:11.258Z",
+    "lastClosedDay": "2026-12-12",
+    "close": 47606.49,
+    "ema50": 61829.48593029354,
+    "ema200": 71140.13355068982,
     "signalsToday": 0,
     "lastDivergence": {
       "indicator": "WaveTrend",
       "peak": "2026-10-06",
       "confirmed": "2026-10-08",
-      "high": 86698.34,
-      "prevHigh": 84928.66
+      "high": 86698.35,
+      "prevHigh": 84929.78
     }
   },
   "qqq": {
