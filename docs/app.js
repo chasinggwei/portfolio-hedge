@@ -1,3 +1,14 @@
+// Page setup without inline code (the page's security policy allows only this site's own files).
+(function(){
+  const f = document.getElementById('fontcss');
+  if (f){ if (f.sheet) f.media = 'all'; else f.addEventListener('load', () => { f.media = 'all'; }); }
+  if (!window.LightweightCharts){
+    const l = document.createElement('script'); l.src = 'lwc.js'; l.async = true;
+    l.addEventListener('load', () => window.dispatchEvent(new Event('lwc-ready')));
+    document.head.append(l);
+  }
+  if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) navigator.serviceWorker.register('sw.js').catch(() => {});
+})();
 
 {
 const $ = id => document.getElementById(id);
