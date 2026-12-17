@@ -15,7 +15,6 @@ const $ = id => document.getElementById(id);
 const when = t => new Date(t*1000).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric',timeZone:'UTC'});
 const store = {get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const OB = 53, WT_DIV_TOP = 45, RSI_DIV_TOP = 60;
-const OK = '#00ffa3';
 const PINK = '#ff2bd6', SUN = '#ff8a3d', SKY = '#00f0ff', VIOLET = '#9d4dff';
 
 // ---------- data sources ----------
@@ -215,21 +214,6 @@ function makePanel(cfg){
     q('.ref').textContent = lastDiv ? fmt(lastDiv.high) : '—';
     const n = wt.wt1.length-1;
     const ema50 = emaPine(all.map(x => x.close), 50), ema200 = emaPine(all.map(x => x.close), 200);
-    // Risk state. A confirmed bearish divergence raises risk. The all-clear comes when, after that,
-    // a daily close falls below the 50-day EMA and a later daily close returns above it.
-    const clears = []; let risk = null, dipped = false, di = 0;
-    for (let i = 0; i < c.length; i++){
-      while (di < divs.length && divs[di].confirm <= c[i].time){ risk = divs[di]; dipped = false; di++; }
-      if (!risk || c[i].time <= risk.confirm || ema50[i] == null) continue;
-      if (c[i].close < ema50[i]) dipped = true;
-      else if (dipped){ clears.push({time:c[i].time, close:c[i].close, ema:ema50[i], div:risk}); risk = null; }
-    }
-    const rb = q('.risk');
-    rb.className = 'risk ' + (risk ? 'elevated' : 'normal');
-    rb.querySelector('.rw').textContent = risk ? 'Risk: Elevated' : 'Risk: Normal';
-    rb.querySelector('.rwhy').textContent = risk
-      ? `Bearish divergence confirmed ${when(risk.confirm)}. All clear after a daily close dips below the 50-day EMA and then closes back above it.`
-      : clears.length ? `All clear since ${when(clears[clears.length-1].time)}, when price closed back above the 50-day EMA.` : 'No active bearish divergence.';
     const l50 = ema50[ema50.length-1], l200 = ema200[ema200.length-1];
     q('.emas').textContent = fmt(l50) + ' / ' + fmt(l200);
     q('.emanote').textContent = l50 == null || l200 == null ? '' : (live.close >= l50 ? 'Price above 50' : 'Price below 50') + ', ' + (live.close >= l200 ? 'above 200' : 'below 200') + '. ' + (l50 >= l200 ? '50 above 200' : '50 below 200') + '.';
@@ -249,7 +233,6 @@ function makePanel(cfg){
       ps.setMarkers([
         ...divs.map(d => ({time:d.peak, position:'aboveBar', color:PINK, shape:'arrowDown', text:'Bear div' + (d.name === 'WaveTrend' ? '' : ' ' + d.name)})),
         ...dots.map(d => ({time:d.time, position:'aboveBar', color:SUN, shape:'circle'})),
-        ...clears.map(k => ({time:k.time, position:'belowBar', color:OK, shape:'arrowUp', text:'All clear'})),
       ].sort((a,b) => a.time - b.time));
       w2.setMarkers(dots.map(d => ({time:d.time, position:'inBar', color:SUN, shape:'circle'})));
       lines.forEach(([ch, l]) => ch.removeSeries(l)); lines = [];
@@ -261,21 +244,16 @@ function makePanel(cfg){
     }
 
     const tb = q('.log').tBodies[0]; tb.textContent = '';
-    const rows = [...divs.map(d => ({t:d.confirm, d})), ...clears.map(k => ({t:k.time, k}))].sort((x,y) => y.t - x.t).slice(0, 20);
-    for (const r of rows){
+    for (const d of divs.slice(-15).reverse()){
       const tr = tb.insertRow();
-      const cells = r.d
-        ? [when(r.d.peak), when(r.d.confirm), r.d.name, fmt(r.d.high), fmt(r.d.prevHigh), r.d.osc.toFixed(1) + ' vs ' + r.d.prevOsc.toFixed(1)]
-        : ['—', when(r.k.time), 'All clear', fmt(r.k.close), '50 EMA ' + fmt(r.k.ema), 'Back above 50 EMA'];
-      cells.forEach((v,k) => { const td = tr.insertCell(); td.textContent = v; if (k >= 3) td.className = 'n'; });
-      if (r.k) tr.className = 'clear';
+      [when(d.peak), when(d.confirm), d.name, fmt(d.high), fmt(d.prevHigh), d.osc.toFixed(1) + ' vs ' + d.prevOsc.toFixed(1)]
+        .forEach((v,k) => { const td = tr.insertCell(); td.textContent = v; if (k >= 3) td.className = 'n'; });
     }
     if (!divs.length){ const td = tb.insertRow().insertCell(); td.colSpan = 6; td.textContent = 'No bearish divergences in range for the indicators ticked.'; }
 
     // Alert once per new signal; nothing fires for history on first load.
     const sigs = [
       ...divs.map(d => ({t:d.confirm, title:`${cfg.short} bearish divergence (${d.name})`, body:`Daily high ${fmt(d.high)} on ${when(d.peak)} matched or beat ${fmt(d.prevHigh)} on ${when(d.prevPeak)}, while ${d.name} fell from ${d.prevOsc.toFixed(1)} to ${d.osc.toFixed(1)}.`})),
-      ...clears.map(k => ({t:k.time, title:`${cfg.short} all clear`, body:`Daily close ${fmt(k.close)} on ${when(k.time)} returned above the 50-day EMA (${fmt(k.ema)}) after the bearish divergence of ${when(k.div.peak)}.`})),
       ...(on('useDot') ? dots.filter(d => d.hit).map(d => ({t:d.time, title:`${cfg.short} red sell dot at a higher or equal price`, body:`Close ${fmt(d.close)} on ${when(d.time)}, previous red dot ${fmt(d.ref)}.`})) : []),
     ];
     if (cached || redraw) return;
