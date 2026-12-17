@@ -63,6 +63,13 @@ td.n{text-align:right;font-variant-numeric:tabular-nums}
 .dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px;vertical-align:middle}
 details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
 .err{color:var(--pink)}
+.risk{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 14px;margin:8px 0 6px;padding:14px 18px;border-radius:12px;border:1px solid var(--line);background:var(--panel)}
+.risk .rw{font:400 clamp(26px,4vw,40px)/1.1 Audiowide,"Hanken Grotesk",sans-serif;white-space:nowrap}
+.risk .rwhy{color:var(--ink);font-size:15px;flex:1 1 280px}
+.risk .rnote{color:var(--mute);font-size:12px;flex-basis:100%}
+.risk.elevated{border-color:var(--pink);box-shadow:0 0 22px rgba(255,43,214,.35)}.risk.elevated .rw{color:var(--pink);text-shadow:0 0 14px rgba(255,43,214,.6)}
+.risk.normal{border-color:rgba(0,255,163,.5)}.risk.normal .rw{color:var(--ok);text-shadow:0 0 12px rgba(0,255,163,.45)}
+tr.clear td{color:var(--ok)}
 .disc-note{color:var(--mute);font-size:13px;margin:6px 0 0}.disc-note a{color:var(--sky)}
 .disc{color:var(--mute);font-size:13px;border-top:1px solid var(--line);margin-top:24px}.disc h2{font-size:16px;color:var(--ink)}.disc p{max-width:80ch}
 .checks{border:1px solid var(--line);border-radius:8px;padding:6px 12px 8px;display:flex;flex-wrap:wrap;gap:4px 16px;margin:0}.checks legend{color:var(--mute);font-size:14px;padding:0 4px}.ck{flex-direction:row;align-items:center;gap:8px;color:var(--ink);font-size:15px;min-height:36px;cursor:pointer}.ck input{min-height:0;width:18px;height:18px;accent-color:var(--pink)}
@@ -98,6 +105,7 @@ details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
 <section class="panel">
   <div class="band">
     <h2 class="ptitle"></h2>
+    <div class="risk normal"><span class="rw">Risk: …</span><span class="rwhy"></span><span class="rnote">Educational purposes only. Not financial advice.</span></div>
     <p class="sub pnote"></p>
     <div class="strip">
       <div class="tile"><div class="k">Price</div><div class="v price">…</div></div>
@@ -123,6 +131,7 @@ details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
       <div class="legend">
         <span><span class="dot" style="background:var(--pink)"></span>Bearish divergence arrow (white dashed line joins the two highs)</span>
         <span><span class="dot" style="background:var(--sun)"></span>Red sell dot</span>
+        <span><span class="dot" style="background:var(--ok)"></span>All clear (closed back above 50 EMA)</span>
         <span><span class="dot" style="background:#d424b2;box-shadow:0 0 6px #d424b2"></span>50 day EMA</span>
         <span><span class="dot" style="background:#d47333;box-shadow:0 0 6px #d47333"></span>200 day EMA</span>
         <span><span class="dot" style="background:var(--sky)"></span>wt1</span>
