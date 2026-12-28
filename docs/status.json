@@ -1,10 +1,10 @@
 {
   "btc": {
-    "checked": "2026-12-27T01:18:33.930Z",
-    "lastClosedDay": "2026-12-26",
-    "close": 49303.86,
-    "ema50": 55433.57368400389,
-    "ema200": 67952.90519667263,
+    "checked": "2026-12-28T01:27:36.321Z",
+    "lastClosedDay": "2026-12-27",
+    "close": 49249.08,
+    "ema50": 55191.04451992531,
+    "ema200": 67766.76876474345,
     "signalsToday": 0,
     "lastDivergence": {
       "indicator": "WaveTrend",
