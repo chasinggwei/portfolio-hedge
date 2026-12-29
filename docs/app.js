@@ -317,6 +317,156 @@ const cycle = (() => {
   return {start, live(all){ live = all; if (started) render(); }};
 })();
 
+// ---------- shared: candle chart with Wyckoff stage shading and labels ----------
+const STAGE = {
+  COL:{acc:'255,138,61', up:'0,255,163', dist:'255,214,10', down:'255,43,214'},
+  NAME:{acc:'Accumulation', up:'Markup', dist:'Distribution', down:'Markdown'},
+  SHORT:{acc:'Accum.', up:'Up', dist:'Dist.', down:'Down'},
+};
+function stageChart(chartId, labelsId, dp){
+  const DAY = 86400; let chart, cs, bs, segs = [], pending = null, framed = false;
+  function place(){
+    const box = $(labelsId); if (!chart) return; box.textContent = '';
+    const ts = chart.timeScale(), W = $(chartId).clientWidth - 80;
+    for (const g of segs){
+      const x1 = ts.timeToCoordinate(g.a), x2 = ts.timeToCoordinate(g.b - DAY);
+      if (x1 == null || x2 == null || x2 < 0 || x1 > W) continue;
+      const a = Math.max(0, x1), b = Math.min(W, x2); if (b - a < 30) continue;
+      const l = document.createElement('div'); l.className = 'stl ph-' + g.k + (g.proj ? ' proj' : '');
+      l.style.left = a + 'px'; l.style.width = (b - a) + 'px'; l.textContent = b - a < 118 ? STAGE.SHORT[g.k] : STAGE.NAME[g.k]; l.title = STAGE.NAME[g.k];
+      box.append(l);
+    }
+  }
+  function draw(d){
+    if (!chart){ pending = d; return; }
+    const {candles, stageAt, now, markers, future = [], fit} = d;
+    cs.setData([...candles, ...future.map(time => ({time}))]);
+    bs.setData([...candles.map(x => x.time), ...future].map(t => { const p = stageAt(t); if (!p) return {time:t}; const col = `rgba(${STAGE.COL[p]},${t > now ? .06 : .15})`; return {time:t, value:1, topColor:col, bottomColor:col, lineColor:'rgba(0,0,0,0)'}; }));
+    cs.setMarkers(markers.sort((a, b) => a.time - b.time));
+    segs = d.segs; place();
+    if (!framed && fit){ chart.timeScale().fitContent(); framed = true; }
+  }
+  const go = () => {
+    chart = LightweightCharts.createChart($(chartId), {layout:{background:{color:'transparent'}, textColor:'#b49cc8', fontFamily:'Hanken Grotesk, system-ui'}, grid:{vertLines:{color:'#160d1e'}, horzLines:{color:'#160d1e'}}, rightPriceScale:{borderColor:'#2a1838', minimumWidth:80, mode:1, scaleMargins:{top:0.1, bottom:0.05}}, timeScale:{borderColor:'#2a1838', minBarSpacing:0.05}, autoSize:true, crosshair:{mode:0}});
+    bs = chart.addAreaSeries({priceScaleId:'phase', priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false, lineWidth:1, lineVisible:false, autoscaleInfoProvider:() => ({priceRange:{minValue:0, maxValue:1}})});
+    chart.priceScale('phase').applyOptions({scaleMargins:{top:0, bottom:0}, visible:false});
+    cs = chart.addCandlestickSeries({upColor:SKY, downColor:VIOLET, wickUpColor:SKY, wickDownColor:VIOLET, borderVisible:false, priceFormat:{type:'price', precision:dp, minMove:dp ? 0.01 : 1}});
+    chart.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(place));
+    if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(place)).observe($(chartId));
+    if (pending) draw(pending);
+  };
+  window.LightweightCharts ? go() : window.addEventListener('lwc-ready', go, {once:true});
+  return {draw};
+}
+
+// ---------- Nasdaq market cycle (bull and bear markets in QQQ) ----------
+const nqCycle = (() => {
+  const DAY = 86400, money = n => '$' + Number(n).toLocaleString(undefined, {minimumFractionDigits:2, maximumFractionDigits:2});
+  const days = (a, b) => Math.round((b - a)/DAY), mean = a => a.length ? a.reduce((s, x) => s + x, 0)/a.length : null;
+  const NOTE = {acc:'Price bases after the bear market low, before a 20% rise confirms a new bull market.', up:'Price trends higher in a bull market.', dist:'Price tops out in a range within 5% of the bull market high.', down:'Price falls in a bear market, 20% or more from its high.'};
+  let hist = null, live = [], started = false, view = null;
+
+  // Bear markets: a close 20% or more below the highest close, lasting until price closes at a new high.
+  function bears(c){
+    const out = []; let peak = c[0], trough = c[0], inBear = false;
+    for (const x of c){
+      if (x.close > peak.close){
+        if (inBear) out.push({top:peak, low:trough, recovered:x.time});
+        peak = x; trough = x; inBear = false;
+      } else {
+        if (x.close < trough.close) trough = x;
+        if (x.close <= peak.close*0.8) inBear = true;
+      }
+    }
+    return {list:out, open: inBear ? {top:peak, low:trough} : null, peak, trough};
+  }
+
+  function analyse(c){
+    const last = c[c.length-1], now = last.time, B = bears(c);
+    const all = [...B.list, ...(B.open ? [B.open] : [])];
+    const segs = [], add = (k, a, b) => { if (b > a) segs.push({k, a, b}); };
+    const firstAt = (a, b, f) => { const x = c.find(x => x.time > a && x.time <= b && f(x)); return x ? x.time : null; };
+    const lastAt = (a, b, f) => { let r = null; for (const x of c) if (x.time >= a && x.time <= b && f(x)) r = x.time; return r; };
+    let from = c[0].time, low = null;
+    for (const b of all){
+      // the bull leg from the last low (or the start of the data) up to this bear's top
+      const upA = low ? firstAt(low.time, b.top.time, x => x.close >= low.close*1.2) ?? b.top.time : from;
+      if (low) add('acc', low.time, upA);
+      const distA = firstAt(upA - 1, b.top.time, x => x.close >= b.top.close*0.95) ?? b.top.time;
+      add('up', upA, distA);
+      const endT = b === B.open ? now : b.low.time;
+      const distB = lastAt(b.top.time, endT, x => x.close >= b.top.close*0.95) ?? b.top.time;
+      add('dist', distA, distB); add('down', distB, endT);
+      low = b.low; from = b.low.time;
+    }
+    if (!B.open){
+      // the current bull market
+      const upA = low ? firstAt(low.time, now, x => x.close >= low.close*1.2) ?? now : from;
+      if (low) add('acc', low.time, upA);
+      add('up', upA, now);
+    }
+    const stage = segs[segs.length-1].k;
+    const stageAt = t => { const g = segs.find(g => t >= g.a && t < g.b) || (t === now ? segs[segs.length-1] : null); return g ? g.k : null; };
+    return {c, last, now, B, segs, stage, stageAt};
+  }
+
+  function render(){
+    const map = new Map();
+    for (const x of hist || []) map.set(x.time, x);
+    for (const x of live) map.set(x.time, x);
+    const c = [...map.values()].sort((a, b) => a.time - b.time);
+    if (c.length < 300) return;
+    const A = analyse(c), {last, now, B, stage} = A;
+    $('nqEmpty').hidden = true;
+    $('badge-nqcycle').textContent = STAGE.NAME[stage];
+    const P = $('nqPhase'); P.textContent = STAGE.NAME[stage]; P.className = 'v ph-' + stage;
+    $('nqPhaseNote').textContent = 'Since ' + when(A.segs[A.segs.length-1].a) + '. ' + NOTE[stage];
+    const hi = B.peak, lastBear = B.list[B.list.length-1];
+    $('nqHigh').textContent = money(hi.close);
+    $('nqHighNote').textContent = 'Highest close, on ' + when(hi.time) + '. Price now ' + (last.close >= hi.close ? 'at the high.' : Math.round((1 - last.close/hi.close)*1000)/10 + '% below it.');
+    if (B.open){
+      $('nqBullK').textContent = 'Bear market low so far';
+      $('nqBull').textContent = money(B.open.low.close);
+      $('nqBullNote').textContent = when(B.open.low.time) + ', ' + Math.round((1 - B.open.low.close/B.open.top.close)*100) + '% below the ' + when(B.open.top.time) + ' high.';
+    } else if (lastBear){
+      $('nqBullK').textContent = 'Bull market age';
+      $('nqBull').textContent = days(lastBear.low.time, now).toLocaleString() + ' days';
+      $('nqBullNote').textContent = 'Since the ' + when(lastBear.low.time) + ' low of ' + money(lastBear.low.close) + '. Price now ' + Math.round((last.close/lastBear.low.close - 1)*100) + '% above it.';
+    }
+    $('nqLine').textContent = money(hi.close*0.8);
+    $('nqLineNote').textContent = B.open ? 'Already crossed. A close above ' + money(hi.close) + ' would end this bear market.' : 'A close 20% below the high would start a bear market (Markdown).';
+    const drops = B.list.map(b => 1 - b.low.close/b.top.close), lens = B.list.map(b => days(b.top.time, b.low.time)), recs = B.list.map(b => days(b.low.time, b.recovered));
+    $('nqAvg').textContent = '−' + Math.round(mean(drops)*100) + '%';
+    $('nqAvgNote').textContent = 'Over about ' + Math.round(mean(lens)) + ' days, averaging the ' + B.list.length + ' bear markets since ' + new Date(c[0].time*1000).getUTCFullYear() + '. Getting back to a new high took about ' + Math.round(mean(recs)) + ' more days.';
+    $('nqStatus').textContent = 'Price now ' + money(last.close) + '. Bear markets and highs are measured on daily closes.' + (hist ? '' : ' Full history is still loading, so only the last few years show.');
+
+    const tb = $('nqTable').tBodies[0]; tb.textContent = '';
+    for (const b of [...B.list, ...(B.open ? [{...B.open, open:true}] : [])].reverse()){
+      const tr = tb.insertRow();
+      [when(b.top.time), money(b.top.close), when(b.low.time) + (b.open ? ' (so far)' : ''), money(b.low.close), '−' + Math.round((1 - b.low.close/b.top.close)*100) + '%', days(b.top.time, b.low.time) + ' days', b.open ? '—' : days(b.low.time, b.recovered) + ' days']
+        .forEach((v, k) => { const td = tr.insertCell(); td.textContent = v; if (k === 1 || k >= 3) td.className = 'n'; });
+    }
+
+    const mk = [];
+    for (const b of B.list){
+      mk.push({time:b.top.time, position:'aboveBar', color:PINK, shape:'arrowDown', text:'Top ' + money(b.top.close)});
+      mk.push({time:b.low.time, position:'belowBar', color:'#00ffa3', shape:'arrowUp', text:'Low ' + money(b.low.close)});
+    }
+    if (B.open){ mk.push({time:B.open.top.time, position:'aboveBar', color:PINK, shape:'arrowDown', text:'Top ' + money(B.open.top.close)}); mk.push({time:B.open.low.time, position:'belowBar', color:'#00ffa3', shape:'arrowUp', text:'Low so far'}); }
+    else mk.push({time:hi.time, position:'aboveBar', color:SKY, shape:'circle', text:'High so far'});
+    view.draw({candles:c, segs:A.segs, stageAt:A.stageAt, now, markers:mk, fit:!!hist});
+  }
+
+  function start(){
+    if (started) return; started = true;
+    view = stageChart('nqChart', 'nqLabels', 2);
+    fetch('qqq-history.json').then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+      .then(j => { hist = j.candles.map(x => ({time:x[0], open:x[1], high:x[2], low:x[3], close:x[4]})); render(); })
+      .catch(() => { if (!live.length) $('nqEmpty').textContent = 'Nasdaq price history could not load. Check the connection and reload.'; render(); });
+  }
+  return {start, live(all){ live = all; if (started) render(); }};
+})();
+
 // ---------- one panel per symbol ----------
 function makePanel(cfg){
   const el = $('panelTpl').content.firstElementChild.cloneNode(true);
@@ -455,24 +605,27 @@ function makePanel(cfg){
 const panels = {
   btc: makePanel({id:'btc', short:'BTC', title:'Bitcoin, daily', note:'Coinbase BTC-USD, the same feed as TradingView COINBASE:BTCUSD. The day closes at 7 PM Eastern.', dp:0, every:60000, load:loadBTC, onData:res => cycle.live(res.all),
     failMsg:() => 'No Bitcoin data could load. If you are viewing this inside the Claude app or a file preview, those block live data: download the file and open it in Chrome.'}),
-  qqq: makePanel({id:'qqq', short:'QQQ', title:'QQQ (Nasdaq 100), daily', note:'Invesco QQQ daily bars from Twelve Data. A day counts after the market closes; until then today’s bar shows on the chart but isn’t used for signals.', dp:2, every:15*60000, keyed:true, load:loadQQQ,
+  qqq: makePanel({id:'qqq', short:'QQQ', title:'QQQ (Nasdaq 100), daily', note:'Invesco QQQ daily bars from Twelve Data. A day counts after the market closes; until then today’s bar shows on the chart but isn’t used for signals.', dp:2, every:15*60000, keyed:true, load:loadQQQ, onData:res => nqCycle.live(res.all),
     failMsg:e => /credit|limit|key/i.test(e.message) ? 'The shared demo key is out of requests for now. Paste a free Twelve Data key above to fix it for good.' : 'No QQQ data could load. If you are viewing this inside the Claude app or a file preview, those block live data: open the file in Chrome.'}),
 };
-panels.cycle = $('panel-cycle');
+panels.cycle = $('panel-cycle'); panels.nqcycle = $('panel-nqcycle');
 function show(id){
   if (!panels[id]) id = 'btc';
   for (const k in panels){ panels[k].hidden = k !== id; $('tab-' + k).setAttribute('aria-selected', k === id); }
-  TITLE = id === 'qqq' ? 'Nasdaq Portfolio Hedge' : 'Crypto Portfolio Hedge';
+  TITLE = id === 'qqq' || id === 'nqcycle' ? 'Nasdaq Portfolio Hedge' : 'Crypto Portfolio Hedge';
   $('headline').textContent = TITLE; document.title = TITLE;
   $('tagline').textContent = id === 'qqq'
     ? 'Nasdaq Portfolio Hedge tracks a bearish divergence indicator on QQQ to help long-term stock market holders see when market risk may be rising and learn how hedging works.'
+    : id === 'nqcycle'
+    ? 'Nasdaq Portfolio Hedge maps the Nasdaq’s bull and bear markets on daily QQQ candles to show which stage of the cycle the market may be in.'
     : id === 'cycle'
     ? 'Crypto Portfolio Hedge maps Bitcoin’s four-year halving cycle on daily candles to show which phase of the cycle the market may be in.'
     : 'Crypto Portfolio Hedge tracks a bearish divergence indicator on Bitcoin to help long-term holders see when market risk may be rising and learn how hedging works.';
   if (id === 'cycle') cycle.start();
+  if (id === 'nqcycle') nqCycle.start();
   store.set('vmc_tab', id);
 }
-['btc','qqq','cycle'].forEach(k => $('tab-' + k).addEventListener('click', () => show(k)));
+['btc','qqq','cycle','nqcycle'].forEach(k => $('tab-' + k).addEventListener('click', () => show(k)));
 show(store.get('vmc_tab', 'btc'));
 // When hosted next to the daily checker, show when phone alerts last ran.
 fetch('status.json', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(st => {

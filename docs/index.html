@@ -103,6 +103,7 @@ details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
     <button role="tab" id="tab-btc" aria-selected="true">Bitcoin <span class="badge" id="badge-btc"></span></button>
     <button role="tab" id="tab-qqq" aria-selected="false">QQQ · Nasdaq 100 <span class="badge" id="badge-qqq"></span></button>
     <button role="tab" id="tab-cycle" aria-selected="false">BTC Market Cycle <span class="badge" id="badge-cycle"></span></button>
+    <button role="tab" id="tab-nqcycle" aria-selected="false">Nasdaq Market Cycle <span class="badge" id="badge-nqcycle"></span></button>
   </nav>
 </div>
 <div id="panels"></div>
@@ -184,6 +185,35 @@ details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
 </template>
 
 
+
+<section class="panel" id="panel-nqcycle" hidden>
+  <div class="band">
+    <h2 class="ptitle">Nasdaq market cycle, daily</h2>
+    <p class="sub">Daily QQQ candles since 2007 on a log scale, marked with the four market stages of each Nasdaq bull and bear market: accumulation, markup, distribution and markdown. A bear market starts when QQQ closes 20% or more below its highest close and ends when it closes at a new high. Accumulation runs from the bear market low until price rises 20%, distribution is the time price spends within 5% of the high, and markup and markdown are the trends in between.</p>
+    <div class="strip cyc">
+      <div class="tile"><div class="k">Stage now</div><div class="v" id="nqPhase">…</div><div class="k2" id="nqPhaseNote"></div></div>
+      <div class="tile"><div class="k">High so far</div><div class="v price" id="nqHigh">…</div><div class="k2" id="nqHighNote"></div></div>
+      <div class="tile"><div class="k" id="nqBullK">Bull market age</div><div class="v" id="nqBull">…</div><div class="k2" id="nqBullNote"></div></div>
+      <div class="tile"><div class="k">Bear market line (−20%)</div><div class="v pink" id="nqLine">…</div><div class="k2" id="nqLineNote"></div></div>
+      <div class="tile"><div class="k">Average bear market</div><div class="v" id="nqAvg">…</div><div class="k2" id="nqAvgNote"></div></div>
+    </div>
+    <p class="sub status" id="nqStatus"></p>
+    <div class="chartbox">
+      <div class="empty" id="nqEmpty">Loading Nasdaq price history…</div>
+      <div class="labels" id="nqLabels"></div>
+      <div class="cchart" id="nqChart"></div>
+      <div class="legend">
+        <span><span class="sw" style="background:rgba(255,138,61,.5)"></span>Accumulation (low until a 20% rise)</span>
+        <span><span class="sw" style="background:rgba(0,255,163,.5)"></span>Markup (uptrend)</span>
+        <span><span class="sw" style="background:rgba(255,214,10,.5)"></span>Distribution (within 5% of the high)</span>
+        <span><span class="sw" style="background:rgba(255,43,214,.5)"></span>Markdown (downtrend)</span>
+      </div>
+    </div>
+    <h2 class="sp">Past bear markets</h2>
+    <p class="disc-note">Measured on QQQ daily closes, not adjusted for dividends. A handful of bear markets is a small sample, and the next one can look very different.</p>
+    <div class="scroll"><table id="nqTable"><thead><tr><th>High</th><th>High close</th><th>Low</th><th>Low close</th><th>Drop</th><th>High to low</th><th>Low to new high</th></tr></thead><tbody></tbody></table></div>
+  </div>
+</section>
 
 <footer class="band disc" id="disclosures">
   <h2>Disclosures</h2>

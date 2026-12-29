@@ -45,5 +45,5 @@ jobs:
         run: |
           git config user.name "hedge-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for f in docs/status.json docs/btc-history.json docs/qqq-history.json; do [ -f "$f" ] && git add "$f"; done
+          for f in docs/status.json docs/btc-history.json docs/qqq-history.json; do if [ -f "$f" ]; then git add "$f"; fi; done
           git diff --cached --quiet || (git commit -m "Update status" && git push)

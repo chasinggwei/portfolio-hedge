@@ -1,6 +1,6 @@
 // Keeps a copy of the app so it still opens on a weak connection; live prices always come from the network.
 // Network first (with a short timeout), so a new version of the site shows up on the very next load.
-const CACHE = 'hedge-v12';
+const CACHE = 'hedge-v13';
 const SHELL = ['./', 'index.html', 'app.js', 'lwc.js', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(CACHE).then(c => c.addAll(SHELL.map(u => new Request(u, {cache:'reload'})))).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
