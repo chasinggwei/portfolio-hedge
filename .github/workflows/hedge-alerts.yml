@@ -39,10 +39,11 @@ jobs:
           node check.mjs "$WHAT"
           # the Bitcoin run also refreshes the full price history used by the market cycle tab
           if [ "$WHAT" = "btc" ]; then node scripts/btc-history.mjs docs/btc-history.json || echo "History update failed, keeping the old file"; fi
+          if [ "$WHAT" = "qqq" ]; then node scripts/qqq-history.mjs docs/qqq-history.json || echo "History update failed, keeping the old file"; fi
       # Saving the latest check keeps the repository active, so GitHub doesn't pause the schedule after 60 quiet days.
       - name: Save status
         run: |
           git config user.name "hedge-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/status.json docs/btc-history.json 2>/dev/null || git add docs/status.json
+          for f in docs/status.json docs/btc-history.json docs/qqq-history.json; do [ -f "$f" ] && git add "$f"; done
           git diff --cached --quiet || (git commit -m "Update status" && git push)
