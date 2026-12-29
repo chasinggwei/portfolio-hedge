@@ -22,7 +22,9 @@ for (let s = START; s < now; s += DAY * 300) {
 }
 const today = Math.floor(now / DAY) * DAY; // today's candle is still forming
 const r2 = v => Math.round(v * 100) / 100;
-const candles = [...rows.values()].filter(x => x[0] < today).sort((a, b) => a[0] - b[0]).map(x => [x[0], r2(x[1]), r2(x[2]), r2(x[3]), r2(x[4])]);
+const candles = [...rows.values()].filter(x => x[0] < today).sort((a, b) => a[0] - b[0])
+  // trim bad exchange prints: a wick more than 50% beyond the candle body (one in April 2017)
+  .map(x => [x[0], r2(x[1]), r2(Math.min(x[2], Math.max(x[1], x[4]) * 1.5)), r2(Math.max(x[3], Math.min(x[1], x[4]) * 0.5)), r2(x[4])]);
 if (candles.length < 3500) throw new Error('Only ' + candles.length + ' days came back, not saving');
 writeFileSync(out, JSON.stringify({ src: 'Coinbase BTC-USD daily', updated: new Date().toISOString(), candles }));
 console.log('Saved', candles.length, 'days to', out);

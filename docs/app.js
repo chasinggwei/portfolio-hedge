@@ -265,8 +265,9 @@ const cycle = (() => {
 
   function start(){
     if (started) return; started = true;
+    // wicks more than 50% beyond the candle body are bad exchange prints (one in April 2017) and are trimmed
     fetch('btc-history.json').then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
-      .then(j => { hist = j.candles.map(x => ({time:x[0], open:x[1], high:x[2], low:x[3], close:x[4]})); render(); })
+      .then(j => { hist = j.candles.map(x => ({time:x[0], open:x[1], high:Math.min(x[2], Math.max(x[1], x[4])*1.5), low:Math.max(x[3], Math.min(x[1], x[4])*0.5), close:x[4]})); render(); })
       .catch(() => { $('cyEmpty').textContent = live.length ? '' : 'Bitcoin price history could not load. Check the connection and reload.'; render(); });
     const go = () => {
       chart = LightweightCharts.createChart($('cyChart'), {layout:{background:{color:'transparent'}, textColor:'#b49cc8', fontFamily:'Hanken Grotesk, system-ui'}, grid:{vertLines:{color:'#160d1e'}, horzLines:{color:'#160d1e'}}, rightPriceScale:{borderColor:'#2a1838', minimumWidth:80, mode:1, scaleMargins:{top:0.1, bottom:0.05}}, timeScale:{borderColor:'#2a1838', minBarSpacing:0.05}, autoSize:true, crosshair:{mode:0}});
