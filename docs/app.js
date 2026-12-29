@@ -142,6 +142,145 @@ $('enable').addEventListener('click', async () => {
 });
 $('test').addEventListener('click', () => fire('Test: bearish divergence', 'This is what a real alert looks like.'));
 
+// ---------- Bitcoin market cycle (four-year halving cycle) ----------
+const cycle = (() => {
+  const DAY = 86400, ts = s => Date.parse(s + 'T00:00:00Z')/1000;
+  const HALVINGS = ['2016-07-09', '2020-05-11', '2024-04-20'].map(ts);
+  const NEXT_HALVING = ts('2028-04-15'); // block 1,050,000, estimated from the block rate
+  // the 2012 cycle comes before Coinbase's data (approximate Bitstamp figures)
+  const EARLY = {halving:ts('2012-11-28'), top:{time:ts('2013-12-04'), price:1163}, low:{time:ts('2015-01-14'), price:152}};
+  const COL = {bull:'0,255,163', bear:'255,43,214', acc:'255,138,61'};
+  const NAME = {bull:'Bull run', bear:'Bear market', acc:'Accumulation'};
+  const money = n => '$' + Math.round(n).toLocaleString();
+  const days = (a, b) => Math.round((b - a)/DAY);
+  const mean = a => a.reduce((s, x) => s + x, 0)/a.length;
+  let hist = null, live = [], started = false, chart, cs, bs, framed = false;
+
+  function analyse(c){
+    const last = c[c.length-1], now = last.time;
+    const cyc = HALVINGS.map((h, k) => {
+      const next = HALVINGS[k+1] ?? NEXT_HALVING, cur = k === HALVINGS.length-1;
+      const seg = c.filter(x => x.time >= h && x.time < next);
+      if (!seg.length) return null;
+      // the top is the highest high within about 2.5 years of the halving (a later pre-halving rally
+      // can go higher, as in March 2024, but belongs to the next cycle)
+      const topSeg = seg.filter(x => x.time <= h + 900*DAY);
+      const top = topSeg.reduce((a, x) => x.high > a.high ? x : a);
+      const after = seg.filter(x => x.time > top.time);
+      const low = after.length ? after.reduce((a, x) => x.low < a.low ? x : a) : null;
+      const o = {halving:h, next, cur, top:{time:top.time, price:top.high}, low: low && {time:low.time, price:low.low}};
+      // finished cycles are settled; for this one, call the top once price is well off it for months,
+      // and the low once it has held for two months with price well above it
+      o.topIn = !cur || (now - top.time >= 120*DAY && last.close <= top.high*0.8);
+      o.lowIn = !cur || (o.topIn && low && now - low.time >= 60*DAY && last.close >= low.low*1.25);
+      return o;
+    }).filter(Boolean);
+    const up = cyc.filter(x => x.topIn).map(x => days(x.halving, x.top.time));
+    const down = cyc.filter(x => x.lowIn).map(x => days(x.top.time, x.low.time));
+    // fall back to the 2016 and 2020 cycle averages if the full history hasn't loaded
+    const avgUp = up.length ? Math.round(mean(up)) : 537, avgDown = down.length ? Math.round(mean(down)) : 370;
+    const cur = cyc[cyc.length-1];
+    const phase = !cur.topIn ? 'bull' : !cur.lowIn ? 'bear' : 'acc';
+    // phase for each day, past and projected
+    const phaseAt = t => {
+      if (t < HALVINGS[0]) return 'acc';
+      const y = [...cyc].reverse().find(x => t >= x.halving) || cyc[0];
+      if (t >= NEXT_HALVING) return t <= NEXT_HALVING + avgUp*DAY ? 'bull' : null;
+      if (!y.topIn) return t <= Math.max(now, y.halving + avgUp*DAY) ? 'bull' : t <= Math.max(now, y.halving + avgUp*DAY) + avgDown*DAY ? 'bear' : 'acc';
+      if (t <= y.top.time) return 'bull';
+      if (!y.lowIn) return t <= Math.max(now, y.top.time + avgDown*DAY) ? 'bear' : 'acc';
+      return t <= y.low.time ? 'bear' : 'acc';
+    };
+    const projLowEnd = cur.topIn && !cur.lowIn ? Math.max(now, cur.top.time + avgDown*DAY) : null;
+    return {cyc, cur, phase, phaseAt, avgUp, avgDown, now, last, projLowEnd};
+  }
+
+  function render(){
+    const map = new Map();
+    for (const x of hist || []) map.set(x.time, x);
+    for (const x of live) map.set(x.time, x);
+    const c = [...map.values()].sort((a, b) => a.time - b.time);
+    if (c.length < 400) return;
+    const A = analyse(c), {cur, phase, last, now, avgUp, avgDown} = A;
+    $('cyEmpty').hidden = true;
+    $('badge-cycle').textContent = NAME[phase];
+    const P = $('cyPhase'); P.textContent = NAME[phase]; P.className = 'v ph-' + phase;
+    $('cyPhaseNote').textContent = phase === 'bull' ? 'No cycle top called yet.' : phase === 'bear' ? 'Since the ' + when(cur.top.time) + ' top. No cycle low called yet.' : 'Low likely in on ' + when(cur.low.time) + '.';
+    const len = days(cur.halving, NEXT_HALVING), d = days(cur.halving, now);
+    $('cyDay').textContent = 'Day ' + d.toLocaleString();
+    $('cyDayNote').textContent = 'Of about ' + len.toLocaleString() + ' since the ' + when(cur.halving) + ' halving, ' + Math.round(d/len*100) + '% of the way to the next one.';
+    $('cyTop').textContent = money(cur.top.price);
+    $('cyTopNote').textContent = when(cur.top.time) + ', ' + days(cur.halving, cur.top.time) + ' days after the halving. Price now ' + Math.round((1 - last.close/cur.top.price)*100) + '% below it.';
+    if (cur.low){
+      $('cyLowK').textContent = cur.lowIn ? 'Cycle low' : 'Cycle low so far';
+      $('cyLow').textContent = money(cur.low.price);
+      $('cyLowNote').textContent = when(cur.low.time) + ', ' + days(cur.top.time, cur.low.time) + ' days after the top. Price now ' + Math.round((last.close/cur.low.price - 1)*100) + '% above it.';
+    } else { $('cyLow').textContent = '—'; $('cyLowNote').textContent = ''; }
+    $('cyNext').textContent = 'About ' + new Date(NEXT_HALVING*1000).toLocaleDateString(undefined, {month:'short', year:'numeric', timeZone:'UTC'});
+    $('cyNextNote').textContent = 'Roughly ' + days(now, NEXT_HALVING).toLocaleString() + ' days away. The exact date depends on block times.';
+    $('cyStatus').textContent = 'In past cycles the top came about ' + avgUp + ' days after the halving and the low about ' + avgDown + ' days after the top. Price now ' + money(last.close) + '.' + (hist ? '' : ' Full history is still loading, so only the last few years show.');
+
+    // progress bar for this cycle
+    const bar = $('cyBar'); bar.textContent = '';
+    const span = NEXT_HALVING - cur.halving, pct = t => Math.max(0, Math.min(100, (t - cur.halving)/span*100));
+    const topT = cur.topIn ? cur.top.time : Math.max(now, cur.halving + avgUp*DAY);
+    const lowT = cur.lowIn ? cur.low.time : topT + (cur.topIn ? Math.max(now - topT, avgDown*DAY) : avgDown*DAY);
+    [['bull', cur.halving, topT, !cur.topIn], ['bear', topT, lowT, !cur.lowIn], ['acc', lowT, NEXT_HALVING, true]].forEach(([k, a, b, proj]) => {
+      const w = pct(b) - pct(a); if (w <= 0) return;
+      const s = document.createElement('div'); s.className = 'seg ' + k + (proj && a >= now ? ' proj' : ''); s.style.width = w + '%'; s.textContent = w > 12 ? NAME[k] : ''; s.title = NAME[k]; bar.append(s);
+    });
+    const m = document.createElement('div'); m.className = 'now'; m.style.left = pct(now) + '%';
+    const ml = document.createElement('span'); ml.textContent = 'Today'; m.append(ml); bar.append(m);
+    const e1 = document.createElement('div'); e1.className = 'end l'; e1.textContent = 'Halving ' + when(cur.halving);
+    const e2 = document.createElement('div'); e2.className = 'end r'; e2.textContent = 'Next halving'; bar.append(e1, e2);
+
+    // table of cycles
+    const tb = $('cyTable').tBodies[0]; tb.textContent = '';
+    const rows = [{halving:EARLY.halving, top:EARLY.top, low:EARLY.low, topIn:true, lowIn:true, approx:true}, ...A.cyc];
+    for (const y of rows.reverse()){
+      const tr = tb.insertRow(), ap = y.approx ? '≈ ' : '';
+      const showTop = y.topIn || y.cur;
+      [when(y.halving), showTop ? when(y.top.time) + (y.topIn ? '' : ' (so far)') : '—', showTop ? ap + money(y.top.price) : '—', showTop ? days(y.halving, y.top.time) + ' days' : '—',
+       y.low && y.topIn ? when(y.low.time) + (y.lowIn ? '' : ' (so far)') : '—', y.low && y.topIn ? ap + money(y.low.price) : '—', y.low && y.topIn ? days(y.top.time, y.low.time) + ' days' : '—',
+       y.low && y.topIn ? '−' + Math.round((1 - y.low.price/y.top.price)*100) + '%' : '—']
+        .forEach((v, k) => { const td = tr.insertCell(); td.textContent = v; if (k === 2 || k === 3 || k >= 5) td.className = 'n'; });
+    }
+
+    if (!cs) return;
+    // future days carry only the projected shading
+    const future = [];
+    for (let t = last.time + DAY; t <= NEXT_HALVING + avgUp*DAY; t += DAY) future.push(t);
+    cs.setData([...c, ...future.map(time => ({time}))]);
+    bs.setData([...c.map(x => x.time), ...future].map(t => { const p = A.phaseAt(t); if (!p) return {time:t}; const col = `rgba(${COL[p]},${t > now ? .07 : .17})`; return {time:t, value:1, topColor:col, bottomColor:col, lineColor:'rgba(0,0,0,0)'}; }));
+    const mk = [];
+    for (const y of A.cyc){
+      if (map.has(y.halving)) mk.push({time:y.halving, position:'belowBar', color:SUN, shape:'circle', text:'Halving'});
+      if (y.topIn) mk.push({time:y.top.time, position:'aboveBar', color:PINK, shape:'arrowDown', text:'Top ' + money(y.top.price)});
+      if (y.lowIn && y.low) mk.push({time:y.low.time, position:'belowBar', color:'#00ffa3', shape:'arrowUp', text:'Low ' + money(y.low.price)});
+    }
+    if (!cur.lowIn && cur.low && cur.topIn) mk.push({time:cur.low.time, position:'belowBar', color:'#00ffa3', shape:'arrowUp', text:'Low so far'});
+    cs.setMarkers(mk.sort((a, b) => a.time - b.time));
+    if (!framed && hist){ chart.timeScale().fitContent(); framed = true; }
+  }
+
+  function start(){
+    if (started) return; started = true;
+    fetch('btc-history.json').then(r => r.ok ? r.json() : Promise.reject(new Error('HTTP ' + r.status)))
+      .then(j => { hist = j.candles.map(x => ({time:x[0], open:x[1], high:x[2], low:x[3], close:x[4]})); render(); })
+      .catch(() => { $('cyEmpty').textContent = live.length ? '' : 'Bitcoin price history could not load. Check the connection and reload.'; render(); });
+    const go = () => {
+      chart = LightweightCharts.createChart($('cyChart'), {layout:{background:{color:'transparent'}, textColor:'#b49cc8', fontFamily:'Hanken Grotesk, system-ui'}, grid:{vertLines:{color:'#160d1e'}, horzLines:{color:'#160d1e'}}, rightPriceScale:{borderColor:'#2a1838', minimumWidth:80, mode:1, scaleMargins:{top:0.1, bottom:0.05}}, timeScale:{borderColor:'#2a1838', minBarSpacing:0.05}, autoSize:true, crosshair:{mode:0}});
+      // an area pinned to the top of its own hidden scale paints the phase shading without overlapping bars
+      bs = chart.addAreaSeries({priceScaleId:'phase', priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false, lineWidth:1, lineVisible:false, autoscaleInfoProvider:() => ({priceRange:{minValue:0, maxValue:1}})});
+      chart.priceScale('phase').applyOptions({scaleMargins:{top:0, bottom:0}, visible:false});
+      cs = chart.addCandlestickSeries({upColor:SKY, downColor:VIOLET, wickUpColor:SKY, wickDownColor:VIOLET, borderVisible:false, priceFormat:{type:'price', precision:0, minMove:1}});
+      render();
+    };
+    window.LightweightCharts ? go() : window.addEventListener('lwc-ready', go, {once:true});
+  }
+  return {start, live(all){ live = all; if (started) render(); }};
+})();
+
 // ---------- one panel per symbol ----------
 function makePanel(cfg){
   const el = $('panelTpl').content.firstElementChild.cloneNode(true);
@@ -204,6 +343,7 @@ function makePanel(cfg){
   }
   function render(res, cached, redraw){
     hasData = true; lastShown = {res, cached};
+    if (cfg.onData) cfg.onData(res);
     const {all, closed:c} = res, live = all[all.length-1];
     const wt = waveTrend(c);
     const divs = [
@@ -277,21 +417,26 @@ function makePanel(cfg){
 }
 
 const panels = {
-  btc: makePanel({id:'btc', short:'BTC', title:'Bitcoin, daily', note:'Coinbase BTC-USD, the same feed as TradingView COINBASE:BTCUSD. The day closes at 7 PM Eastern.', dp:0, every:60000, load:loadBTC,
+  btc: makePanel({id:'btc', short:'BTC', title:'Bitcoin, daily', note:'Coinbase BTC-USD, the same feed as TradingView COINBASE:BTCUSD. The day closes at 7 PM Eastern.', dp:0, every:60000, load:loadBTC, onData:res => cycle.live(res.all),
     failMsg:() => 'No Bitcoin data could load. If you are viewing this inside the Claude app or a file preview, those block live data: download the file and open it in Chrome.'}),
   qqq: makePanel({id:'qqq', short:'QQQ', title:'QQQ (Nasdaq 100), daily', note:'Invesco QQQ daily bars from Twelve Data. A day counts after the market closes; until then today’s bar shows on the chart but isn’t used for signals.', dp:2, every:15*60000, keyed:true, load:loadQQQ,
     failMsg:e => /credit|limit|key/i.test(e.message) ? 'The shared demo key is out of requests for now. Paste a free Twelve Data key above to fix it for good.' : 'No QQQ data could load. If you are viewing this inside the Claude app or a file preview, those block live data: open the file in Chrome.'}),
 };
+panels.cycle = $('panel-cycle');
 function show(id){
+  if (!panels[id]) id = 'btc';
   for (const k in panels){ panels[k].hidden = k !== id; $('tab-' + k).setAttribute('aria-selected', k === id); }
   TITLE = id === 'qqq' ? 'Nasdaq Portfolio Hedge' : 'Crypto Portfolio Hedge';
   $('headline').textContent = TITLE; document.title = TITLE;
   $('tagline').textContent = id === 'qqq'
     ? 'Nasdaq Portfolio Hedge tracks a bearish divergence indicator on QQQ to help long-term stock market holders see when market risk may be rising and learn how hedging works.'
+    : id === 'cycle'
+    ? 'Crypto Portfolio Hedge maps Bitcoin’s four-year halving cycle on daily candles to show which phase of the cycle the market may be in.'
     : 'Crypto Portfolio Hedge tracks a bearish divergence indicator on Bitcoin to help long-term holders see when market risk may be rising and learn how hedging works.';
+  if (id === 'cycle') cycle.start();
   store.set('vmc_tab', id);
 }
-['btc','qqq'].forEach(k => $('tab-' + k).addEventListener('click', () => show(k)));
+['btc','qqq','cycle'].forEach(k => $('tab-' + k).addEventListener('click', () => show(k)));
 show(store.get('vmc_tab', 'btc'));
 // When hosted next to the daily checker, show when phone alerts last ran.
 fetch('status.json', {cache:'no-store'}).then(r => r.ok ? r.json() : null).then(st => {

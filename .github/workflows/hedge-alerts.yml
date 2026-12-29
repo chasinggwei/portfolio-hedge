@@ -37,10 +37,12 @@ jobs:
           if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then WHAT="${{ inputs.run }}";
           elif [ "${{ github.event.schedule }}" = "20 0 * * *" ]; then WHAT=btc; else WHAT=qqq; fi
           node check.mjs "$WHAT"
+          # the Bitcoin run also refreshes the full price history used by the market cycle tab
+          if [ "$WHAT" = "btc" ]; then node scripts/btc-history.mjs docs/btc-history.json || echo "History update failed, keeping the old file"; fi
       # Saving the latest check keeps the repository active, so GitHub doesn't pause the schedule after 60 quiet days.
       - name: Save status
         run: |
           git config user.name "hedge-bot"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/status.json
+          git add docs/status.json docs/btc-history.json 2>/dev/null || git add docs/status.json
           git diff --cached --quiet || (git commit -m "Update status" && git push)
