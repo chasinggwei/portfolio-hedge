@@ -149,12 +149,28 @@ const cycle = (() => {
   const NEXT_HALVING = ts('2028-04-15'); // block 1,050,000, estimated from the block rate
   // the 2012 cycle comes before Coinbase's data (approximate Bitstamp figures)
   const EARLY = {halving:ts('2012-11-28'), top:{time:ts('2013-12-04'), price:1163}, low:{time:ts('2015-01-14'), price:152}};
-  const COL = {bull:'0,255,163', bear:'255,43,214', acc:'255,138,61'};
-  const NAME = {bull:'Bull run', bear:'Bear market', acc:'Accumulation'};
+  // Wyckoff's four market stages
+  const COL = {acc:'255,138,61', up:'0,255,163', dist:'255,214,10', down:'255,43,214'};
+  const NAME = {acc:'Accumulation', up:'Markup', dist:'Distribution', down:'Markdown'};
+  const SHORT = {acc:'Accum.', up:'Up', dist:'Dist.', down:'Down'};
+  const NOTE = {acc:'Price bases after the cycle low while long-term buyers build positions.', up:'Price trends higher from the base into the cycle top.', dist:'Price tops out in a wide range near the cycle high while early buyers sell.', down:'Price trends lower from the top toward the next cycle low.'};
   const money = n => '$' + Math.round(n).toLocaleString();
   const days = (a, b) => Math.round((b - a)/DAY);
   const mean = a => a.reduce((s, x) => s + x, 0)/a.length;
-  let hist = null, live = [], started = false, chart, cs, bs, framed = false;
+  let hist = null, live = [], started = false, chart, cs, bs, framed = false, segsShown = [];
+  // stage names written across the top of each shaded block, kept in place as the chart moves
+  function placeLabels(){
+    const box = $('cyLabels'); if (!chart || !box) return; box.textContent = '';
+    const ts = chart.timeScale(), W = $('cyChart').clientWidth - 80;
+    for (const g of segsShown){
+      const x1 = ts.timeToCoordinate(g.a), x2 = ts.timeToCoordinate(g.b - DAY);
+      if (x1 == null || x2 == null || x2 < 0 || x1 > W) continue;
+      const a = Math.max(0, x1), b = Math.min(W, x2); if (b - a < 30) continue;
+      const l = document.createElement('div'); l.className = 'stl ph-' + g.k + (g.proj ? ' proj' : '');
+      l.style.left = a + 'px'; l.style.width = (b - a) + 'px'; l.textContent = b - a < 118 ? SHORT[g.k] : NAME[g.k]; l.title = NAME[g.k];
+      box.append(l);
+    }
+  }
 
   function analyse(c){
     const last = c[c.length-1], now = last.time;
@@ -180,19 +196,36 @@ const cycle = (() => {
     // fall back to the 2016 and 2020 cycle averages if the full history hasn't loaded
     const avgUp = up.length ? Math.round(mean(up)) : 537, avgDown = down.length ? Math.round(mean(down)) : 370;
     const cur = cyc[cyc.length-1];
-    const phase = !cur.topIn ? 'bull' : !cur.lowIn ? 'bear' : 'acc';
-    // phase for each day, past and projected
-    const phaseAt = t => {
-      if (t < HALVINGS[0]) return 'acc';
-      const y = [...cyc].reverse().find(x => t >= x.halving) || cyc[0];
-      if (t >= NEXT_HALVING) return t <= NEXT_HALVING + avgUp*DAY ? 'bull' : null;
-      if (!y.topIn) return t <= Math.max(now, y.halving + avgUp*DAY) ? 'bull' : t <= Math.max(now, y.halving + avgUp*DAY) + avgDown*DAY ? 'bear' : 'acc';
-      if (t <= y.top.time) return 'bull';
-      if (!y.lowIn) return t <= Math.max(now, y.top.time + avgDown*DAY) ? 'bear' : 'acc';
-      return t <= y.low.time ? 'bear' : 'acc';
-    };
-    const projLowEnd = cur.topIn && !cur.lowIn ? Math.max(now, cur.top.time + avgDown*DAY) : null;
-    return {cyc, cur, phase, phaseAt, avgUp, avgDown, now, last, projLowEnd};
+    // Stages, measured the same way for every cycle:
+    //   Accumulation  cycle low until the next halving (or until price doubles off the low, if later)
+    //   Markup        from there until price first trades within 25% of the coming cycle top
+    //   Distribution  the topping range: the time price spends within 25% of the cycle top
+    //   Markdown      from the last close within 25% of the top down to the cycle low
+    const segs = [], add = (k, a, b, proj) => { if (b > a) segs.push({k, a, b, proj:!!proj}); };
+    const firstAt = (a, b, f) => { const x = c.find(x => x.time > a && x.time <= b && f(x)); return x ? x.time : null; };
+    const lastAt = (a, b, f) => { let r = null; for (const x of c) if (x.time >= a && x.time <= b && f(x)) r = x.time; return r; };
+    let lowT = EARLY.low.time, lowP = EARLY.low.price;
+    for (const y of cyc){
+      const lvl = y.top.price*0.75;
+      const distA = y.topIn ? firstAt(lowT, y.top.time, x => x.high >= lvl) ?? y.top.time : null;
+      const upA = Math.min(Math.max(y.halving, firstAt(lowT, now, x => x.close >= lowP*2) ?? now), distA ?? now, now);
+      add('acc', lowT, upA); 
+      if (!y.topIn){ add('up', upA, now); break; }
+      add('up', upA, distA);
+      const endT = y.low && y.lowIn ? y.low.time : now;
+      const distB = lastAt(y.top.time, endT, x => x.close >= lvl) ?? y.top.time;
+      add('dist', distA, distB); add('down', distB, endT);
+      if (!y.lowIn) break;
+      lowT = y.low.time; lowP = y.low.price;
+    }
+    const stage = segs[segs.length-1].k;
+    // what the timing would look like if past cycles repeated
+    let t0 = now;
+    if (stage === 'down'){ const e = Math.max(now, cur.top.time + avgDown*DAY); add('down', now, e, true); t0 = e; }
+    if (stage !== 'up'){ add('acc', t0, NEXT_HALVING, true); add('up', NEXT_HALVING, NEXT_HALVING + (avgUp - 120)*DAY, true); add('dist', NEXT_HALVING + (avgUp - 120)*DAY, NEXT_HALVING + (avgUp + 60)*DAY, true); }
+    else { const e = Math.max(now, cur.halving + (avgUp - 120)*DAY); add('up', now, e, true); add('dist', e, e + 180*DAY, true); add('down', e + 180*DAY, e + 180*DAY + avgDown*DAY, true); }
+    const stageAt = t => { const g = segs.find(g => t >= g.a && t < g.b) || (t === now ? segs.find(g => g.b === now) : null); return g ? g.k : t < segs[0].a ? 'acc' : null; };
+    return {cyc, cur, segs, stage, stageAt, avgUp, avgDown, now, last};
   }
 
   function render(){
@@ -201,11 +234,12 @@ const cycle = (() => {
     for (const x of live) map.set(x.time, x);
     const c = [...map.values()].sort((a, b) => a.time - b.time);
     if (c.length < 400) return;
-    const A = analyse(c), {cur, phase, last, now, avgUp, avgDown} = A;
+    const A = analyse(c), {cur, stage, last, now, avgUp, avgDown} = A;
     $('cyEmpty').hidden = true;
-    $('badge-cycle').textContent = NAME[phase];
-    const P = $('cyPhase'); P.textContent = NAME[phase]; P.className = 'v ph-' + phase;
-    $('cyPhaseNote').textContent = phase === 'bull' ? 'No cycle top called yet.' : phase === 'bear' ? 'Since the ' + when(cur.top.time) + ' top. No cycle low called yet.' : 'Low likely in on ' + when(cur.low.time) + '.';
+    $('badge-cycle').textContent = NAME[stage];
+    const P = $('cyPhase'); P.textContent = NAME[stage]; P.className = 'v ph-' + stage;
+    const since = A.segs.filter(g => !g.proj).pop();
+    $('cyPhaseNote').textContent = 'Since ' + when(since.a) + '. ' + NOTE[stage];
     const len = days(cur.halving, NEXT_HALVING), d = days(cur.halving, now);
     $('cyDay').textContent = 'Day ' + d.toLocaleString();
     $('cyDayNote').textContent = 'Of about ' + len.toLocaleString() + ' since the ' + when(cur.halving) + ' halving, ' + Math.round(d/len*100) + '% of the way to the next one.';
@@ -223,12 +257,10 @@ const cycle = (() => {
     // progress bar for this cycle
     const bar = $('cyBar'); bar.textContent = '';
     const span = NEXT_HALVING - cur.halving, pct = t => Math.max(0, Math.min(100, (t - cur.halving)/span*100));
-    const topT = cur.topIn ? cur.top.time : Math.max(now, cur.halving + avgUp*DAY);
-    const lowT = cur.lowIn ? cur.low.time : topT + (cur.topIn ? Math.max(now - topT, avgDown*DAY) : avgDown*DAY);
-    [['bull', cur.halving, topT, !cur.topIn], ['bear', topT, lowT, !cur.lowIn], ['acc', lowT, NEXT_HALVING, true]].forEach(([k, a, b, proj]) => {
-      const w = pct(b) - pct(a); if (w <= 0) return;
-      const s = document.createElement('div'); s.className = 'seg ' + k + (proj && a >= now ? ' proj' : ''); s.style.width = w + '%'; s.textContent = w > 12 ? NAME[k] : ''; s.title = NAME[k]; bar.append(s);
-    });
+    for (const g of A.segs){
+      const w = pct(g.b) - pct(g.a); if (w <= 0) continue;
+      const s = document.createElement('div'); s.className = 'seg ' + g.k + (g.proj ? ' proj' : ''); s.style.width = w + '%'; s.textContent = w > 11 ? NAME[g.k] : ''; s.title = NAME[g.k] + (g.proj ? ' (if past timing repeats)' : ''); bar.append(s);
+    }
     const m = document.createElement('div'); m.className = 'now'; m.style.left = pct(now) + '%';
     const ml = document.createElement('span'); ml.textContent = 'Today'; m.append(ml); bar.append(m);
     const e1 = document.createElement('div'); e1.className = 'end l'; e1.textContent = 'Halving ' + when(cur.halving);
@@ -251,7 +283,8 @@ const cycle = (() => {
     const future = [];
     for (let t = last.time + DAY; t <= NEXT_HALVING + avgUp*DAY; t += DAY) future.push(t);
     cs.setData([...c, ...future.map(time => ({time}))]);
-    bs.setData([...c.map(x => x.time), ...future].map(t => { const p = A.phaseAt(t); if (!p) return {time:t}; const col = `rgba(${COL[p]},${t > now ? .07 : .17})`; return {time:t, value:1, topColor:col, bottomColor:col, lineColor:'rgba(0,0,0,0)'}; }));
+    bs.setData([...c.map(x => x.time), ...future].map(t => { const p = A.stageAt(t); if (!p) return {time:t}; const col = `rgba(${COL[p]},${t > now ? .06 : .15})`; return {time:t, value:1, topColor:col, bottomColor:col, lineColor:'rgba(0,0,0,0)'}; }));
+    segsShown = A.segs; placeLabels();
     const mk = [];
     for (const y of A.cyc){
       if (map.has(y.halving)) mk.push({time:y.halving, position:'belowBar', color:SUN, shape:'circle', text:'Halving'});
@@ -275,6 +308,8 @@ const cycle = (() => {
       bs = chart.addAreaSeries({priceScaleId:'phase', priceLineVisible:false, lastValueVisible:false, crosshairMarkerVisible:false, lineWidth:1, lineVisible:false, autoscaleInfoProvider:() => ({priceRange:{minValue:0, maxValue:1}})});
       chart.priceScale('phase').applyOptions({scaleMargins:{top:0, bottom:0}, visible:false});
       cs = chart.addCandlestickSeries({upColor:SKY, downColor:VIOLET, wickUpColor:SKY, wickDownColor:VIOLET, borderVisible:false, priceFormat:{type:'price', precision:0, minMove:1}});
+      chart.timeScale().subscribeVisibleLogicalRangeChange(() => requestAnimationFrame(placeLabels));
+      if (window.ResizeObserver) new ResizeObserver(() => requestAnimationFrame(placeLabels)).observe($('cyChart'));
       render();
     };
     window.LightweightCharts ? go() : window.addEventListener('lwc-ready', go, {once:true});

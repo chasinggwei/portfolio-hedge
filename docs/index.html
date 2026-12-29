@@ -74,15 +74,16 @@ details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
 .badge{color:var(--sky);font-weight:400;margin-left:6px;font-variant-numeric:tabular-nums}
 @media(max-width:600px){.tabs{flex-wrap:nowrap}.tabs button{flex:1 1 0;padding:0 8px;font-size:15px}.badge{display:block;margin:0;font-size:13px}.strip{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile .v{font-size:20px}}
 .cyc .v{font-size:22px}.cyc .k2{color:var(--mute);font-size:13px;margin-top:2px}
-.ph-bull{color:#00ffa3;text-shadow:0 0 10px rgba(0,255,163,.7)}.ph-bear{color:var(--pink);text-shadow:0 0 10px var(--pink)}.ph-acc{color:var(--sun);text-shadow:0 0 10px rgba(255,138,61,.7)}
+.ph-up{color:#00ffa3;text-shadow:0 0 10px rgba(0,255,163,.7)}.ph-down{color:var(--pink);text-shadow:0 0 10px var(--pink)}.ph-acc{color:var(--sun);text-shadow:0 0 10px rgba(255,138,61,.7)}.ph-dist{color:#ffd60a;text-shadow:0 0 10px rgba(255,214,10,.6)}
 .cbar{position:relative;display:flex;height:26px;border-radius:8px;overflow:visible;margin:8px 0 34px;border:1px solid var(--line)}
 .cbar .seg{height:100%;display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#0b0710;white-space:nowrap;overflow:hidden}
-.cbar .seg.bull{background:rgba(0,255,163,.75)}.cbar .seg.bear{background:rgba(255,43,214,.75)}.cbar .seg.acc{background:rgba(255,138,61,.75)}.cbar .seg.proj{opacity:.45}
+.cbar .seg.up{background:rgba(0,255,163,.75)}.cbar .seg.down{background:rgba(255,43,214,.75)}.cbar .seg.acc{background:rgba(255,138,61,.75)}.cbar .seg.dist{background:rgba(255,214,10,.75)}.cbar .seg.proj{opacity:.45}
 .cbar .seg:first-child{border-radius:7px 0 0 7px}.cbar .seg:last-child{border-radius:0 7px 7px 0}
 .cbar .now{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1px;background:#fff;box-shadow:0 0 10px #fff}
 .cbar .now span{position:absolute;top:36px;left:50%;transform:translateX(-50%);font-size:12px;color:var(--ink);white-space:nowrap}
 .cbar .end{position:absolute;top:34px;font-size:12px;color:var(--mute)}.cbar .end.r{right:0}.cbar .end.l{left:0}
 .cchart{height:min(62vh,560px)}
+.labels{position:absolute;left:0;right:80px;top:6px;height:22px;pointer-events:none;z-index:3}.stl{position:absolute;text-align:center;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;white-space:nowrap;overflow:hidden;border-left:1px dashed rgba(255,255,255,.18)}.stl.proj{opacity:.55}
 .sw{display:inline-block;width:14px;height:10px;border-radius:2px;margin-right:6px;vertical-align:middle}
 .chartbox{position:relative}.empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:#050308;color:var(--ink);font-size:17px;z-index:5}.empty[hidden]{display:none}
 </style>
@@ -108,7 +109,7 @@ details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
 <section class="panel" id="panel-cycle" hidden>
   <div class="band">
     <h2 class="ptitle">Bitcoin market cycle, daily</h2>
-    <p class="sub">Daily Coinbase BTC-USD candles since July 2015 on a log scale, shaded by phase of the four-year halving cycle. Each cycle is measured from its halving to its highest high, then to its lowest low. Shading to the right of today is what the timing would look like if past cycles repeated. It is not a forecast.</p>
+    <p class="sub">Daily Coinbase BTC-USD candles since July 2015 on a log scale, marked with the four market stages of each four-year halving cycle: accumulation, markup, distribution and markdown. Accumulation runs from the cycle low to the next halving, distribution is the time price spends within 25% of the cycle top, and markup and markdown are the trends in between. Shading to the right of today is what the timing would look like if past cycles repeated. It is not a forecast.</p>
     <div class="strip cyc">
       <div class="tile"><div class="k">Phase now</div><div class="v" id="cyPhase">…</div><div class="k2" id="cyPhaseNote"></div></div>
       <div class="tile"><div class="k">Day of this cycle</div><div class="v" id="cyDay">…</div><div class="k2" id="cyDayNote"></div></div>
@@ -116,16 +117,18 @@ details{margin-top:18px;color:var(--mute)}details p{max-width:75ch}
       <div class="tile"><div class="k" id="cyLowK">Cycle low so far</div><div class="v" id="cyLow">…</div><div class="k2" id="cyLowNote"></div></div>
       <div class="tile"><div class="k">Next halving</div><div class="v price" id="cyNext">…</div><div class="k2" id="cyNextNote"></div></div>
     </div>
-    <h2 class="sp">Where we are in this cycle</h2>
+    <h2 class="sp">Where we are, halving to halving</h2>
     <div class="cbar" id="cyBar"></div>
     <p class="sub status" id="cyStatus"></p>
     <div class="chartbox">
       <div class="empty" id="cyEmpty">Loading Bitcoin's price history…</div>
+      <div class="labels" id="cyLabels"></div>
       <div class="cchart" id="cyChart"></div>
       <div class="legend">
-        <span><span class="sw" style="background:rgba(0,255,163,.5)"></span>Bull run (halving to cycle top)</span>
-        <span><span class="sw" style="background:rgba(255,43,214,.5)"></span>Bear market (top to cycle low)</span>
-        <span><span class="sw" style="background:rgba(255,138,61,.5)"></span>Accumulation (low to next halving)</span>
+        <span><span class="sw" style="background:rgba(255,138,61,.5)"></span>Accumulation (cycle low to halving)</span>
+        <span><span class="sw" style="background:rgba(0,255,163,.5)"></span>Markup (uptrend)</span>
+        <span><span class="sw" style="background:rgba(255,214,10,.5)"></span>Distribution (topping range)</span>
+        <span><span class="sw" style="background:rgba(255,43,214,.5)"></span>Markdown (downtrend)</span>
         <span>Faded shading: past-cycle timing projected forward</span>
         <span><span class="dot" style="background:var(--sun)"></span>Halving</span>
       </div>
