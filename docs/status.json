@@ -15,11 +15,11 @@
     }
   },
   "qqq": {
-    "checked": "2026-12-30T23:50:16.544Z",
-    "lastClosedDay": "2026-12-30",
-    "close": 669.63,
-    "ema50": 672.8738170307222,
-    "ema200": 676.7950589119234,
+    "checked": "2026-12-31T22:16:17.457Z",
+    "lastClosedDay": "2026-12-31",
+    "close": 662.41,
+    "ema50": 672.4634712648116,
+    "ema200": 676.6520203941462,
     "signalsToday": 0,
     "lastDivergence": {
       "indicator": "WaveTrend",
